@@ -2,6 +2,7 @@ package lk.acpt.pos.repository;
 
 import lk.acpt.pos.entity.Order;
 import lk.acpt.pos.enums.OrderStatus;
+import lk.acpt.pos.enums.OrderType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -20,9 +21,13 @@ public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecific
 
     Optional<Order> findTopByOrderNoStartingWithOrderByOrderNoDesc(String prefix);
 
-    @EntityGraph(attributePaths = {"customer", "cashier", "items", "items.menuItem", "payment"})
+    @EntityGraph(attributePaths = {"customer", "cashier", "restaurantTable", "items", "items.menuItem", "payment"})
     @Query("SELECT o FROM Order o WHERE o.id = :id")
     Optional<Order> findByIdWithDetails(@Param("id") Long id);
+
+    List<Order> findByStatusAndOrderTypeAndRestaurantTableIsNotNullOrderByCreatedAtAsc(OrderStatus status, OrderType orderType);
+
+    boolean existsByRestaurantTableId(Long tableId);
 
     Page<Order> findByCustomerId(Long customerId, Pageable pageable);
 

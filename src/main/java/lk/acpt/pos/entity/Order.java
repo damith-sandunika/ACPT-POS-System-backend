@@ -49,7 +49,11 @@ public class Order extends BaseEntity {
     @Column(name = "order_type", nullable = false, length = 10)
     private OrderType orderType;
 
-    @Column(name = "table_no", length = 10)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "table_id")
+    private RestaurantTable restaurantTable;
+
+    @Column(name = "table_no", length = 40)
     private String tableNo;
 
     @Enumerated(EnumType.STRING)
