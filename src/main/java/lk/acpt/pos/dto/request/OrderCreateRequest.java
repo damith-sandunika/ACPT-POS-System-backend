@@ -48,4 +48,7 @@ public class OrderCreateRequest {
 
     @Valid
     private PaymentRequest payment;
+
+    @Valid
+    private List<PaymentRequest> payments;
 }

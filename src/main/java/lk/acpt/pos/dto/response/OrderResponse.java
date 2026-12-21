@@ -39,6 +39,7 @@ public class OrderResponse {
     private BigDecimal serviceChargeAmount;
     private BigDecimal grandTotal;
     private PaymentResponse payment;
+    private List<PaymentResponse> payments;
     private LocalDateTime createdAt;
     private LocalDateTime paidAt;
     private LocalDateTime cancelledAt;

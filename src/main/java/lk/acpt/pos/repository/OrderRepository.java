@@ -28,7 +28,7 @@ public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecific
             """)
     List<String> findKotNumbersInRange(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
-    @EntityGraph(attributePaths = {"customer", "cashier", "restaurantTable", "items", "items.menuItem", "payment"})
+    @EntityGraph(attributePaths = {"customer", "cashier", "restaurantTable", "items", "items.menuItem"})
     @Query("SELECT o FROM Order o WHERE o.id = :id")
     Optional<Order> findByIdWithDetails(@Param("id") Long id);
 
@@ -50,7 +50,7 @@ public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecific
             @Param("status") OrderStatus status
     );
 
-    @EntityGraph(attributePaths = {"payment", "items", "items.menuItem", "items.menuItem.category"})
+    @EntityGraph(attributePaths = {"items", "items.menuItem", "items.menuItem.category"})
     @Query("""
             SELECT DISTINCT o FROM Order o
             WHERE o.status IN :statuses

@@ -6,7 +6,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
-import jakarta.persistence.OneToOne;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lk.acpt.pos.enums.PaymentMethod;
 import lombok.AllArgsConstructor;
@@ -27,12 +27,12 @@ import java.time.LocalDateTime;
 @Builder
 public class Payment extends BaseEntity {
 
-    @OneToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "order_id", nullable = false, unique = true)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "order_id", nullable = false)
     private Order order;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "method", nullable = false, length = 10)
+    @Column(name = "method", nullable = false, length = 20)
     private PaymentMethod method;
 
     @Column(name = "amount", nullable = false, precision = 12, scale = 2)
@@ -44,8 +44,11 @@ public class Payment extends BaseEntity {
     @Column(name = "change_amount", precision = 12, scale = 2)
     private BigDecimal changeAmount;
 
-    @Column(name = "card_reference", length = 30)
+    @Column(name = "card_reference", length = 60)
     private String cardReference;
+
+    @Column(name = "reference", length = 60)
+    private String reference;
 
     @Column(name = "paid_at", nullable = false)
     private LocalDateTime paidAt;

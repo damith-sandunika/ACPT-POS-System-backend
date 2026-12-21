@@ -8,6 +8,7 @@ import lk.acpt.pos.entity.Ingredient;
 import lk.acpt.pos.entity.MenuItem;
 import lk.acpt.pos.entity.Order;
 import lk.acpt.pos.entity.OrderItem;
+import lk.acpt.pos.entity.Payment;
 import lk.acpt.pos.enums.OrderStatus;
 import lk.acpt.pos.enums.OrderType;
 import lk.acpt.pos.enums.PaymentMethod;
@@ -235,8 +236,10 @@ public class ReportServiceImpl implements ReportService {
             serviceCharge = serviceCharge.add(o.getServiceChargeAmount());
             cogs = cogs.add(o.getTotalCost());
 
-            if (o.getPayment() != null) {
-                byPaymentMethod.merge(o.getPayment().getMethod(), o.getGrandTotal(), BigDecimal::add);
+            if (o.getPayments() != null) {
+                for (Payment p : o.getPayments()) {
+                    byPaymentMethod.merge(p.getMethod(), p.getAmount(), BigDecimal::add);
+                }
             }
             byOrderType.merge(o.getOrderType(), o.getGrandTotal(), BigDecimal::add);
 
@@ -257,8 +260,10 @@ public class ReportServiceImpl implements ReportService {
             refundedTotals = refundedTotals.add(r.getGrandTotal());
             cogs = cogs.subtract(r.getTotalCost());
 
-            if (r.getPayment() != null) {
-                byPaymentMethod.merge(r.getPayment().getMethod(), r.getGrandTotal().negate(), BigDecimal::add);
+            if (r.getPayments() != null) {
+                for (Payment p : r.getPayments()) {
+                    byPaymentMethod.merge(p.getMethod(), p.getAmount().negate(), BigDecimal::add);
+                }
             }
             byOrderType.merge(r.getOrderType(), r.getGrandTotal().negate(), BigDecimal::add);
 

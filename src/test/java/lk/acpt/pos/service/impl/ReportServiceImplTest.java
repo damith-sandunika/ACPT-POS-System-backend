@@ -100,7 +100,10 @@ class ReportServiceImplTest {
                 .grandTotal(new BigDecimal("3850.00"))
                 .totalCost(new BigDecimal("2100.00"))
                 .paidAt(LocalDateTime.of(2026, 12, 21, 12, 30))
-                .payment(Payment.builder().method(PaymentMethod.CASH).amount(new BigDecimal("3850.00")).build())
+                .payments(List.of(
+                        Payment.builder().method(PaymentMethod.CASH).amount(new BigDecimal("2000.00")).build(),
+                        Payment.builder().method(PaymentMethod.LANKA_QR).amount(new BigDecimal("1850.00")).build()
+                ))
                 .build();
 
         when(orderRepository.findPaidOrdersInRange(any(), any(), any())).thenReturn(List.of(order));
@@ -120,8 +123,10 @@ class ReportServiceImplTest {
         assertThat(report.getSummary().getProfitMarginPercent()).isEqualByComparingTo("40.00");
         assertThat(report.getSummary().getAverageOrderValue()).isEqualByComparingTo("3850.00");
 
-        assertThat(report.getByPaymentMethod().get(PaymentMethod.CASH)).isEqualByComparingTo("3850.00");
+        assertThat(report.getByPaymentMethod().get(PaymentMethod.CASH)).isEqualByComparingTo("2000.00");
         assertThat(report.getByPaymentMethod().get(PaymentMethod.CARD)).isEqualByComparingTo("0.00");
+        assertThat(report.getByPaymentMethod().get(PaymentMethod.LANKA_QR)).isEqualByComparingTo("1850.00");
+        assertThat(report.getByPaymentMethod().get(PaymentMethod.BANK_TRANSFER)).isEqualByComparingTo("0.00");
         assertThat(report.getByOrderType().get(OrderType.DINE_IN)).isEqualByComparingTo("3850.00");
 
         BigDecimal breakdownNetSum = report.getBreakdown().stream()

@@ -14,10 +14,12 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 public class PaymentResponse {
+    private Long id;
     private PaymentMethod method;
     private BigDecimal amount;
     private BigDecimal amountTendered;
     private BigDecimal changeAmount;
     private String cardReference;
+    private String reference;
     private LocalDateTime paidAt;
 }
