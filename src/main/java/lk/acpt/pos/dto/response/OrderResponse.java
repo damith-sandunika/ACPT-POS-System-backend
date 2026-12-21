@@ -21,6 +21,7 @@ public class OrderResponse {
     private Long id;
     private String orderNo;
     private OrderType orderType;
+    private Long tableId;
     private String tableNo;
     private OrderStatus status;
     private CustomerSnippet customer;

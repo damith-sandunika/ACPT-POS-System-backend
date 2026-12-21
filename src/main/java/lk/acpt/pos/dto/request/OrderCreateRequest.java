@@ -24,7 +24,9 @@ public class OrderCreateRequest {
     @NotNull(message = "Order type is required")
     private OrderType orderType;
 
-    @Size(max = 10, message = "Table number must be at most 10 characters")
+    private Long tableId;
+
+    @Size(max = 40, message = "Table number must be at most 40 characters")
     private String tableNo;
 
     private Long customerId;
