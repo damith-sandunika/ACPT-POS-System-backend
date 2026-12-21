@@ -41,6 +41,27 @@ public class OrderItem extends BaseEntity {
     @Column(name = "item_name", nullable = false, length = 100)
     private String itemName;
 
+    @Column(name = "portion_name", length = 60)
+    private String portionName;
+
+    @Column(name = "modifiers_summary", length = 255)
+    private String modifiersSummary;
+
+    @Builder.Default
+    @Column(name = "modifiers_price", nullable = false, precision = 12, scale = 2)
+    private BigDecimal modifiersPrice = BigDecimal.ZERO;
+
+    @Builder.Default
+    @Column(name = "modifiers_cost", nullable = false, precision = 12, scale = 2)
+    private BigDecimal modifiersCost = BigDecimal.ZERO;
+
+    @Column(name = "kitchen_note", length = 255)
+    private String kitchenNote;
+
+    @Builder.Default
+    @Column(name = "recipe_multiplier", nullable = false, precision = 8, scale = 3)
+    private BigDecimal recipeMultiplier = new BigDecimal("1.000");
+
     @Column(name = "unit_price", nullable = false, precision = 12, scale = 2)
     private BigDecimal unitPrice;
 

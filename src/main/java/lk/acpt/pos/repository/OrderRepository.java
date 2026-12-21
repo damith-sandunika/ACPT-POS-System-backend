@@ -21,6 +21,13 @@ public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecific
 
     Optional<Order> findTopByOrderNoStartingWithOrderByOrderNoDesc(String prefix);
 
+    @Query("""
+            SELECT o.kotNumber FROM Order o
+            WHERE o.kotNumber IS NOT NULL
+              AND o.createdAt >= :from AND o.createdAt <= :to
+            """)
+    List<String> findKotNumbersInRange(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
     @EntityGraph(attributePaths = {"customer", "cashier", "restaurantTable", "items", "items.menuItem", "payment"})
     @Query("SELECT o FROM Order o WHERE o.id = :id")
     Optional<Order> findByIdWithDetails(@Param("id") Long id);

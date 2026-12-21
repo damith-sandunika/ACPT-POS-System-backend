@@ -25,4 +25,6 @@ public class MenuItemResponse {
     private boolean available;
     private BigDecimal suggestedCost;
     private List<RecipeItemResponse> recipe;
+    private List<MenuItemPortionResponse> portions;
+    private List<MenuItemModifierResponse> modifiers;
 }

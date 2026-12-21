@@ -45,6 +45,9 @@ public class Order extends BaseEntity {
     @Column(name = "order_no", nullable = false, unique = true, length = 20)
     private String orderNo;
 
+    @Column(name = "kot_number", length = 20)
+    private String kotNumber;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "order_type", nullable = false, length = 10)
     private OrderType orderType;

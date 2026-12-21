@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import lk.acpt.pos.dto.request.CancelRefundRequest;
 import lk.acpt.pos.dto.request.OrderCreateRequest;
 import lk.acpt.pos.dto.request.PaymentRequest;
+import lk.acpt.pos.dto.response.KotResponse;
 import lk.acpt.pos.dto.response.OrderCalculationResponse;
 import lk.acpt.pos.dto.response.OrderResponse;
 import lk.acpt.pos.dto.response.OrderSummaryResponse;
@@ -104,5 +105,10 @@ public class OrderController {
     @GetMapping("/{id}/receipt")
     public ResponseEntity<ReceiptResponse> getReceipt(@PathVariable Long id) {
         return ResponseEntity.ok(orderService.getReceipt(id));
+    }
+
+    @GetMapping("/{id}/kot")
+    public ResponseEntity<KotResponse> getKot(@PathVariable Long id) {
+        return ResponseEntity.ok(orderService.getKot(id));
     }
 }

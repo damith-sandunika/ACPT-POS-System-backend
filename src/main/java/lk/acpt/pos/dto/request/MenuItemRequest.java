@@ -44,4 +44,10 @@ public class MenuItemRequest {
 
     @Valid
     private List<RecipeItemRequest> recipe = new ArrayList<>();
+
+    @Valid
+    private List<MenuItemPortionRequest> portions;
+
+    @Valid
+    private List<MenuItemModifierRequest> modifiers;
 }

@@ -3,6 +3,8 @@ package lk.acpt.pos.config;
 import lk.acpt.pos.entity.Category;
 import lk.acpt.pos.entity.Ingredient;
 import lk.acpt.pos.entity.MenuItem;
+import lk.acpt.pos.entity.MenuItemModifier;
+import lk.acpt.pos.entity.MenuItemPortion;
 import lk.acpt.pos.entity.RecipeItem;
 import lk.acpt.pos.entity.RestaurantTable;
 import lk.acpt.pos.entity.Settings;
@@ -55,6 +57,7 @@ public class DataSeeder implements CommandLineRunner {
         boolean isProd = Arrays.asList(environment.getActiveProfiles()).contains("prod");
         if (!isProd) {
             seedSampleMenuData(admin);
+            seedSamplePortionsAndModifiers();
             seedSampleTables();
         }
     }
@@ -222,6 +225,62 @@ public class DataSeeder implements CommandLineRunner {
                     .build());
         }
         menuItemRepository.save(item);
+    }
+
+    private void seedSamplePortionsAndModifiers() {
+        menuItemRepository.findByCodeIgnoreCase("KOT-CHK").ifPresent(item -> {
+            boolean changed = false;
+            if (item.getPortions().isEmpty()) {
+                item.getPortions().add(MenuItemPortion.builder()
+                        .menuItem(item).name("Regular")
+                        .sellingPrice(new BigDecimal("1200.00")).costPrice(new BigDecimal("700.00"))
+                        .recipeMultiplier(new BigDecimal("1.000")).displayOrder(1).active(true).build());
+                item.getPortions().add(MenuItemPortion.builder()
+                        .menuItem(item).name("Large")
+                        .sellingPrice(new BigDecimal("1650.00")).costPrice(new BigDecimal("980.00"))
+                        .recipeMultiplier(new BigDecimal("1.500")).displayOrder(2).active(true).build());
+                changed = true;
+            }
+            if (item.getModifiers().isEmpty()) {
+                item.getModifiers().add(MenuItemModifier.builder()
+                        .menuItem(item).name("Extra Cheese")
+                        .price(new BigDecimal("250.00")).cost(new BigDecimal("140.00")).active(true).build());
+                item.getModifiers().add(MenuItemModifier.builder()
+                        .menuItem(item).name("Extra Egg")
+                        .price(new BigDecimal("120.00")).cost(new BigDecimal("50.00")).active(true).build());
+                changed = true;
+            }
+            if (changed) {
+                menuItemRepository.save(item);
+            }
+        });
+
+        menuItemRepository.findByCodeIgnoreCase("FR-EGG").ifPresent(item -> {
+            boolean changed = false;
+            if (item.getPortions().isEmpty()) {
+                item.getPortions().add(MenuItemPortion.builder()
+                        .menuItem(item).name("Regular")
+                        .sellingPrice(new BigDecimal("950.00")).costPrice(new BigDecimal("500.00"))
+                        .recipeMultiplier(new BigDecimal("1.000")).displayOrder(1).active(true).build());
+                item.getPortions().add(MenuItemPortion.builder()
+                        .menuItem(item).name("Large")
+                        .sellingPrice(new BigDecimal("1350.00")).costPrice(new BigDecimal("720.00"))
+                        .recipeMultiplier(new BigDecimal("1.500")).displayOrder(2).active(true).build());
+                changed = true;
+            }
+            if (item.getModifiers().isEmpty()) {
+                item.getModifiers().add(MenuItemModifier.builder()
+                        .menuItem(item).name("Extra Cheese")
+                        .price(new BigDecimal("250.00")).cost(new BigDecimal("140.00")).active(true).build());
+                item.getModifiers().add(MenuItemModifier.builder()
+                        .menuItem(item).name("Extra Egg")
+                        .price(new BigDecimal("120.00")).cost(new BigDecimal("50.00")).active(true).build());
+                changed = true;
+            }
+            if (changed) {
+                menuItemRepository.save(item);
+            }
+        });
     }
 
     private void seedSampleTables() {

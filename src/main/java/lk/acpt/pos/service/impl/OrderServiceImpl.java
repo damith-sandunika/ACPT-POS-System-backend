@@ -7,6 +7,7 @@ import lk.acpt.pos.dto.request.CancelRefundRequest;
 import lk.acpt.pos.dto.request.OrderCreateRequest;
 import lk.acpt.pos.dto.request.OrderItemRequest;
 import lk.acpt.pos.dto.request.PaymentRequest;
+import lk.acpt.pos.dto.response.KotResponse;
 import lk.acpt.pos.dto.response.OrderCalculationResponse;
 import lk.acpt.pos.dto.response.OrderResponse;
 import lk.acpt.pos.dto.response.OrderSummaryResponse;
@@ -87,6 +88,8 @@ public class OrderServiceImpl implements OrderService {
                 .map(line -> OrderCalculationResponse.CalculatedItem.builder()
                         .menuItemId(line.getMenuItem().getId())
                         .itemName(line.getItemName())
+                        .portionName(line.getPortionName())
+                        .modifiersSummary(line.getModifiersSummary())
                         .unitPrice(line.getUnitPrice())
                         .quantity(line.getQuantity())
                         .lineSubtotal(line.getLineSubtotal())
@@ -124,8 +127,10 @@ public class OrderServiceImpl implements OrderService {
         String tableNo = resolveTableNo(request.getOrderType(), table, request.getTableNo());
 
         String orderNo = orderNumberGenerator.nextOrderNumber();
+        String kotNumber = orderNumberGenerator.nextKotNumber();
         Order order = Order.builder()
                 .orderNo(orderNo)
+                .kotNumber(kotNumber)
                 .orderType(request.getOrderType())
                 .restaurantTable(table)
                 .tableNo(tableNo)
@@ -315,6 +320,17 @@ public class OrderServiceImpl implements OrderService {
                 .build();
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public KotResponse getKot(Long id) {
+        Order order = getOrderOrThrow(id);
+        return KotResponse.builder()
+                .order(orderMapper.toResponse(order))
+                .settings(settingsService.getSettings())
+                .kotNumber(order.getKotNumber())
+                .build();
+    }
+
     private Order getOrderOrThrow(Long id) {
         return orderRepository.findByIdWithDetails(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + id));
@@ -372,6 +388,12 @@ public class OrderServiceImpl implements OrderService {
                     .order(order)
                     .menuItem(line.getMenuItem())
                     .itemName(line.getItemName())
+                    .portionName(line.getPortionName())
+                    .modifiersSummary(line.getModifiersSummary())
+                    .modifiersPrice(line.getModifiersPrice())
+                    .modifiersCost(line.getModifiersCost())
+                    .kitchenNote(line.getKitchenNote())
+                    .recipeMultiplier(line.getRecipeMultiplier())
                     .unitPrice(line.getUnitPrice())
                     .unitCost(line.getUnitCost())
                     .quantity(line.getQuantity())

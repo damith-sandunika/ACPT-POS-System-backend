@@ -3,6 +3,8 @@ package lk.acpt.pos.service.impl;
 import lk.acpt.pos.dto.request.OrderCreateRequest;
 import lk.acpt.pos.dto.request.OrderItemRequest;
 import lk.acpt.pos.entity.MenuItem;
+import lk.acpt.pos.entity.MenuItemModifier;
+import lk.acpt.pos.entity.MenuItemPortion;
 import lk.acpt.pos.entity.Settings;
 import lk.acpt.pos.enums.DiscountType;
 import lk.acpt.pos.enums.OrderType;
@@ -186,5 +188,68 @@ class PricingServiceImplTest {
         assertThat(result.getItemDiscountTotal()).isEqualByComparingTo("250.00");
         assertThat(result.getSubTotal()).isEqualByComparingTo("0.00");
         assertThat(result.getGrandTotal()).isEqualByComparingTo("0.00");
+    }
+
+    @Test
+    void portionAndModifiers_calculateEffectiveUnitPriceCostAndMultiplier() {
+        MenuItemPortion large = MenuItemPortion.builder()
+                .menuItem(chickenKottu)
+                .name("Large")
+                .sellingPrice(new BigDecimal("1650.00"))
+                .costPrice(new BigDecimal("980.00"))
+                .recipeMultiplier(new BigDecimal("1.500"))
+                .displayOrder(2)
+                .active(true)
+                .build();
+        large.setId(10L);
+
+        MenuItemModifier extraCheese = MenuItemModifier.builder()
+                .menuItem(chickenKottu)
+                .name("Extra Cheese")
+                .price(new BigDecimal("250.00"))
+                .cost(new BigDecimal("140.00"))
+                .active(true)
+                .build();
+        extraCheese.setId(20L);
+
+        MenuItemModifier extraEgg = MenuItemModifier.builder()
+                .menuItem(chickenKottu)
+                .name("Extra Egg")
+                .price(new BigDecimal("120.00"))
+                .cost(new BigDecimal("50.00"))
+                .active(true)
+                .build();
+        extraEgg.setId(21L);
+
+        chickenKottu.getPortions().add(large);
+        chickenKottu.getModifiers().addAll(List.of(extraCheese, extraEgg));
+
+        OrderCreateRequest request = OrderCreateRequest.builder()
+                .orderType(OrderType.TAKEAWAY)
+                .items(List.of(OrderItemRequest.builder()
+                        .menuItemId(1L)
+                        .portionId(10L)
+                        .modifierIds(List.of(20L, 21L))
+                        .kitchenNote("Less spicy")
+                        .quantity(2)
+                        .build()))
+                .build();
+
+        PricingService.PricingResult result = pricingService.calculate(request, menuItems, settings, Role.CASHIER);
+
+        // Effective unit price = 1650 + 250 + 120 = 2020.00; qty 2 = 4040.00
+        // Effective unit cost = 980 + 140 + 50 = 1170.00; qty 2 = 2340.00
+        assertThat(result.getGrandTotal()).isEqualByComparingTo("4040.00");
+        assertThat(result.getTotalCost()).isEqualByComparingTo("2340.00");
+
+        PricingService.PricedLine line = result.getLines().get(0);
+        assertThat(line.getPortionName()).isEqualTo("Large");
+        assertThat(line.getModifiersSummary()).isEqualTo("Extra Cheese, Extra Egg");
+        assertThat(line.getModifiersPrice()).isEqualByComparingTo("370.00");
+        assertThat(line.getModifiersCost()).isEqualByComparingTo("190.00");
+        assertThat(line.getKitchenNote()).isEqualTo("Less spicy");
+        assertThat(line.getRecipeMultiplier()).isEqualByComparingTo("1.500");
+        assertThat(line.getUnitPrice()).isEqualByComparingTo("2020.00");
+        assertThat(line.getUnitCost()).isEqualByComparingTo("1170.00");
     }
 }

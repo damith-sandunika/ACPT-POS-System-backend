@@ -43,6 +43,12 @@ public interface PricingService {
     class PricedLine {
         private final MenuItem menuItem;
         private final String itemName;
+        private final String portionName;
+        private final String modifiersSummary;
+        private final BigDecimal modifiersPrice;
+        private final BigDecimal modifiersCost;
+        private final String kitchenNote;
+        private final BigDecimal recipeMultiplier;
         private final BigDecimal unitPrice;
         private final BigDecimal unitCost;
         private final int quantity;
