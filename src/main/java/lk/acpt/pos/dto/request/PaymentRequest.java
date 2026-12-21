@@ -20,9 +20,15 @@ public class PaymentRequest {
     @NotNull(message = "Payment method is required")
     private PaymentMethod method;
 
+    @DecimalMin(value = "0.01", message = "Payment amount must be greater than 0")
+    private BigDecimal amount;
+
     @DecimalMin(value = "0.00", message = "Amount tendered cannot be negative")
     private BigDecimal amountTendered;
 
-    @Size(max = 30, message = "Card reference must be at most 30 characters")
+    @Size(max = 60, message = "Card reference must be at most 60 characters")
     private String cardReference;
+
+    @Size(max = 60, message = "Reference must be at most 60 characters")
+    private String reference;
 }

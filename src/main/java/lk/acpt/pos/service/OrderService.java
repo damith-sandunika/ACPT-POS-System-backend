@@ -2,7 +2,7 @@ package lk.acpt.pos.service;
 
 import lk.acpt.pos.dto.request.CancelRefundRequest;
 import lk.acpt.pos.dto.request.OrderCreateRequest;
-import lk.acpt.pos.dto.request.PaymentRequest;
+import lk.acpt.pos.dto.request.PayOrderRequest;
 import lk.acpt.pos.dto.response.KotResponse;
 import lk.acpt.pos.dto.response.OrderCalculationResponse;
 import lk.acpt.pos.dto.response.OrderResponse;
@@ -37,7 +37,7 @@ public interface OrderService {
 
     OrderResponse findById(Long id);
 
-    OrderResponse pay(Long id, PaymentRequest request);
+    OrderResponse pay(Long id, PayOrderRequest request);
 
     OrderResponse cancel(Long id, CancelRefundRequest request);
 

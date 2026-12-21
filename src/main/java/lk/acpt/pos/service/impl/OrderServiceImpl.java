@@ -6,6 +6,7 @@ import jakarta.persistence.criteria.Predicate;
 import lk.acpt.pos.dto.request.CancelRefundRequest;
 import lk.acpt.pos.dto.request.OrderCreateRequest;
 import lk.acpt.pos.dto.request.OrderItemRequest;
+import lk.acpt.pos.dto.request.PayOrderRequest;
 import lk.acpt.pos.dto.request.PaymentRequest;
 import lk.acpt.pos.dto.response.KotResponse;
 import lk.acpt.pos.dto.response.OrderCalculationResponse;
@@ -144,8 +145,10 @@ public class OrderServiceImpl implements OrderService {
 
         stockService.deductForOrder(orderNo, order.getItems(), currentUser);
 
-        if (request.getPayment() != null) {
-            applyPayment(order, request.getPayment());
+        if (request.getPayments() != null && !request.getPayments().isEmpty()) {
+            applyPayments(order, request.getPayments());
+        } else if (request.getPayment() != null) {
+            applyPayments(order, List.of(request.getPayment()));
         }
 
         Order saved = orderRepository.save(order);
@@ -226,7 +229,8 @@ public class OrderServiceImpl implements OrderService {
                 predicates.add(cb.equal(root.get("cashier").get("id"), effectiveCashierId));
             }
             if (paymentMethod != null) {
-                Join<Order, Payment> paymentJoin = root.join("payment", JoinType.INNER);
+                query.distinct(true);
+                Join<Order, Payment> paymentJoin = root.join("payments", JoinType.INNER);
                 predicates.add(cb.equal(paymentJoin.get("method"), paymentMethod));
             }
             if (normalizedSearch != null) {
@@ -255,14 +259,31 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @Transactional
-    public OrderResponse pay(Long id, PaymentRequest request) {
+    public OrderResponse pay(Long id, PayOrderRequest request) {
         Order order = getOrderOrThrow(id);
         if (order.getStatus() != OrderStatus.PENDING) {
             throw new InvalidOrderStateException("Only PENDING orders can be paid");
         }
-        applyPayment(order, request);
+
+        List<PaymentRequest> paymentRequests;
+        if (request.getPayments() != null && !request.getPayments().isEmpty()) {
+            paymentRequests = request.getPayments();
+        } else if (request.getMethod() != null) {
+            paymentRequests = List.of(PaymentRequest.builder()
+                    .method(request.getMethod())
+                    .amount(request.getAmount())
+                    .amountTendered(request.getAmountTendered())
+                    .cardReference(request.getCardReference())
+                    .reference(request.getReference())
+                    .build());
+        } else {
+            throw new BusinessException("Payment method or split payments are required");
+        }
+
+        applyPayments(order, paymentRequests);
         Order saved = orderRepository.save(order);
-        log.info("Paid order {} via {} (Rs. {})", saved.getOrderNo(), request.getMethod(), saved.getGrandTotal());
+        log.info("Paid order {} with {} payment leg(s) (Rs. {})",
+                saved.getOrderNo(), saved.getPayments().size(), saved.getGrandTotal());
         return orderMapper.toResponse(saved);
     }
 
@@ -408,38 +429,75 @@ public class OrderServiceImpl implements OrderService {
         }
     }
 
-    private void applyPayment(Order order, PaymentRequest req) {
-        LocalDateTime now = DateRangeUtil.now();
-        BigDecimal grandTotal = order.getGrandTotal();
-        BigDecimal amountTendered = null;
-        BigDecimal changeAmount = null;
-        String cardReference = null;
-
-        if (req.getMethod() == PaymentMethod.CASH) {
-            if (req.getAmountTendered() == null) {
-                throw new BusinessException("Amount tendered is required for cash payment");
-            }
-            amountTendered = MoneyUtil.scale(req.getAmountTendered());
-            if (amountTendered.compareTo(grandTotal) < 0) {
-                throw new BusinessException("Amount tendered (Rs. " + amountTendered
-                        + ") is less than grand total (Rs. " + grandTotal + ")");
-            }
-            changeAmount = MoneyUtil.scale(amountTendered.subtract(grandTotal));
-        } else {
-            cardReference = trimOrNull(req.getCardReference());
+    private void applyPayments(Order order, List<PaymentRequest> paymentRequests) {
+        if (paymentRequests == null || paymentRequests.isEmpty()) {
+            throw new BusinessException("At least one payment is required");
         }
 
-        Payment payment = Payment.builder()
-                .order(order)
-                .method(req.getMethod())
-                .amount(grandTotal)
-                .amountTendered(amountTendered)
-                .changeAmount(changeAmount)
-                .cardReference(cardReference)
-                .paidAt(now)
-                .build();
+        LocalDateTime now = DateRangeUtil.now();
+        BigDecimal grandTotal = order.getGrandTotal();
+        boolean isSplit = paymentRequests.size() > 1;
+        BigDecimal sum = MoneyUtil.ZERO;
+        List<Payment> builtPayments = new ArrayList<>(paymentRequests.size());
 
-        order.setPayment(payment);
+        for (PaymentRequest req : paymentRequests) {
+            if (req.getMethod() == null) {
+                throw new BusinessException("Payment method is required for every payment leg");
+            }
+            BigDecimal legAmount;
+            if (req.getAmount() != null) {
+                legAmount = MoneyUtil.scale(req.getAmount());
+            } else if (!isSplit) {
+                legAmount = grandTotal;
+            } else {
+                throw new BusinessException("Amount is required for each leg of a split payment");
+            }
+
+            if (legAmount.compareTo(BigDecimal.ZERO) <= 0 && grandTotal.compareTo(BigDecimal.ZERO) > 0) {
+                throw new BusinessException("Payment amount must be greater than 0");
+            }
+
+            BigDecimal amountTendered = null;
+            BigDecimal changeAmount = null;
+            String ref = null;
+
+            if (req.getMethod() == PaymentMethod.CASH) {
+                if (req.getAmountTendered() == null) {
+                    throw new BusinessException("Amount tendered is required for cash payment");
+                }
+                amountTendered = MoneyUtil.scale(req.getAmountTendered());
+                if (amountTendered.compareTo(legAmount) < 0) {
+                    throw new BusinessException("Amount tendered (Rs. " + amountTendered
+                            + ") is less than payment amount (Rs. " + legAmount + ")");
+                }
+                changeAmount = MoneyUtil.scale(amountTendered.subtract(legAmount));
+            } else {
+                String rawRef = (req.getReference() != null && !req.getReference().isBlank())
+                        ? req.getReference()
+                        : req.getCardReference();
+                ref = trimOrNull(rawRef);
+            }
+
+            sum = MoneyUtil.scale(sum.add(legAmount));
+            builtPayments.add(Payment.builder()
+                    .order(order)
+                    .method(req.getMethod())
+                    .amount(legAmount)
+                    .amountTendered(amountTendered)
+                    .changeAmount(changeAmount)
+                    .cardReference(ref)
+                    .reference(ref)
+                    .paidAt(now)
+                    .build());
+        }
+
+        if (sum.compareTo(grandTotal) != 0) {
+            throw new BusinessException("Sum of payment amounts (Rs. " + sum
+                    + ") must equal grand total (Rs. " + grandTotal + ")");
+        }
+
+        order.getPayments().clear();
+        order.getPayments().addAll(builtPayments);
         order.setStatus(OrderStatus.COMPLETED);
         order.setPaidAt(now);
     }

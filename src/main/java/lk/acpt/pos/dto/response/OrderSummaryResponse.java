@@ -2,7 +2,6 @@ package lk.acpt.pos.dto.response;
 
 import lk.acpt.pos.enums.OrderStatus;
 import lk.acpt.pos.enums.OrderType;
-import lk.acpt.pos.enums.PaymentMethod;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -25,6 +24,6 @@ public class OrderSummaryResponse {
     private String cashierName;
     private int itemCount;
     private BigDecimal grandTotal;
-    private PaymentMethod paymentMethod;
+    private String paymentMethod;
     private LocalDateTime createdAt;
 }

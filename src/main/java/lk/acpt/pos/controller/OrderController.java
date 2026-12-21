@@ -3,7 +3,7 @@ package lk.acpt.pos.controller;
 import jakarta.validation.Valid;
 import lk.acpt.pos.dto.request.CancelRefundRequest;
 import lk.acpt.pos.dto.request.OrderCreateRequest;
-import lk.acpt.pos.dto.request.PaymentRequest;
+import lk.acpt.pos.dto.request.PayOrderRequest;
 import lk.acpt.pos.dto.response.KotResponse;
 import lk.acpt.pos.dto.response.OrderCalculationResponse;
 import lk.acpt.pos.dto.response.OrderResponse;
@@ -80,7 +80,7 @@ public class OrderController {
     @PostMapping("/{id}/pay")
     public ResponseEntity<OrderResponse> pay(
             @PathVariable Long id,
-            @Valid @RequestBody PaymentRequest request
+            @Valid @RequestBody PayOrderRequest request
     ) {
         return ResponseEntity.ok(orderService.pay(id, request));
     }
