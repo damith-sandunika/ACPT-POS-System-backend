@@ -50,7 +50,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/categories/**", "/api/items/**", "/api/tables/**").hasRole("ADMIN")
                         .requestMatchers("/api/ingredients/**", "/api/reports/**", "/api/users/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/orders/*/refund").hasRole("ADMIN")
-                        .requestMatchers("/api/orders/**", "/api/customers/**").hasAnyRole("ADMIN", "CASHIER")
+                        .requestMatchers("/api/orders/**", "/api/customers/**", "/api/shifts/**").hasAnyRole("ADMIN", "CASHIER")
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
