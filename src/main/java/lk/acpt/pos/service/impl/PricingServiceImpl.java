@@ -3,6 +3,8 @@ package lk.acpt.pos.service.impl;
 import lk.acpt.pos.dto.request.OrderCreateRequest;
 import lk.acpt.pos.dto.request.OrderItemRequest;
 import lk.acpt.pos.entity.MenuItem;
+import lk.acpt.pos.entity.MenuItemModifier;
+import lk.acpt.pos.entity.MenuItemPortion;
 import lk.acpt.pos.entity.Settings;
 import lk.acpt.pos.enums.DiscountType;
 import lk.acpt.pos.enums.OrderType;
@@ -17,8 +19,10 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 public class PricingServiceImpl implements PricingService {
@@ -47,8 +51,61 @@ public class PricingServiceImpl implements PricingService {
             }
 
             int qty = itemReq.getQuantity();
-            BigDecimal unitPrice = MoneyUtil.scale(menuItem.getSellingPrice());
-            BigDecimal unitCost = MoneyUtil.scale(menuItem.getCostPrice());
+            String portionName = null;
+            BigDecimal basePrice = MoneyUtil.scale(menuItem.getSellingPrice());
+            BigDecimal baseCost = MoneyUtil.scale(menuItem.getCostPrice());
+            BigDecimal recipeMultiplier = new BigDecimal("1.000");
+
+            if (itemReq.getPortionId() != null) {
+                MenuItemPortion portion = menuItem.getPortions() == null ? null : menuItem.getPortions().stream()
+                        .filter(p -> itemReq.getPortionId().equals(p.getId()))
+                        .findFirst()
+                        .orElse(null);
+                if (portion == null) {
+                    throw new BusinessException("Portion not found for menu item " + menuItem.getName()
+                            + ": id=" + itemReq.getPortionId());
+                }
+                if (!portion.isActive()) {
+                    throw new BusinessException("Portion is inactive: " + portion.getName());
+                }
+                portionName = portion.getName();
+                basePrice = MoneyUtil.scale(portion.getSellingPrice());
+                baseCost = MoneyUtil.scale(portion.getCostPrice());
+                recipeMultiplier = portion.getRecipeMultiplier() != null
+                        ? MoneyUtil.scaleStock(portion.getRecipeMultiplier())
+                        : new BigDecimal("1.000");
+            }
+
+            BigDecimal modifiersPrice = MoneyUtil.ZERO;
+            BigDecimal modifiersCost = MoneyUtil.ZERO;
+            String modifiersSummary = null;
+            if (itemReq.getModifierIds() != null && !itemReq.getModifierIds().isEmpty()) {
+                Set<Long> uniqueModIds = new LinkedHashSet<>(itemReq.getModifierIds());
+                List<String> modNames = new ArrayList<>(uniqueModIds.size());
+                for (Long modId : uniqueModIds) {
+                    MenuItemModifier modifier = menuItem.getModifiers() == null ? null : menuItem.getModifiers().stream()
+                            .filter(m -> modId.equals(m.getId()))
+                            .findFirst()
+                            .orElse(null);
+                    if (modifier == null) {
+                        throw new BusinessException("Modifier not found for menu item " + menuItem.getName()
+                                + ": id=" + modId);
+                    }
+                    if (!modifier.isActive()) {
+                        throw new BusinessException("Modifier is inactive: " + modifier.getName());
+                    }
+                    modifiersPrice = MoneyUtil.scale(modifiersPrice.add(modifier.getPrice()));
+                    modifiersCost = MoneyUtil.scale(modifiersCost.add(modifier.getCost()));
+                    modNames.add(modifier.getName());
+                }
+                modifiersSummary = String.join(", ", modNames);
+            }
+
+            String kitchenNote = (itemReq.getKitchenNote() != null && !itemReq.getKitchenNote().isBlank())
+                    ? itemReq.getKitchenNote().trim() : null;
+
+            BigDecimal unitPrice = MoneyUtil.scale(basePrice.add(modifiersPrice));
+            BigDecimal unitCost = MoneyUtil.scale(baseCost.add(modifiersCost));
             BigDecimal lineSubtotal = MoneyUtil.scale(unitPrice.multiply(BigDecimal.valueOf(qty)));
             BigDecimal lineCost = MoneyUtil.scale(unitCost.multiply(BigDecimal.valueOf(qty)));
 
@@ -60,6 +117,12 @@ public class PricingServiceImpl implements PricingService {
             drafts.add(new LineDraft(
                     menuItem,
                     menuItem.getName(),
+                    portionName,
+                    modifiersSummary,
+                    modifiersPrice,
+                    modifiersCost,
+                    kitchenNote,
+                    recipeMultiplier,
                     unitPrice,
                     unitCost,
                     qty,
@@ -181,6 +244,12 @@ public class PricingServiceImpl implements PricingService {
             result.add(PricedLine.builder()
                     .menuItem(d.menuItem)
                     .itemName(d.itemName)
+                    .portionName(d.portionName)
+                    .modifiersSummary(d.modifiersSummary)
+                    .modifiersPrice(d.modifiersPrice)
+                    .modifiersCost(d.modifiersCost)
+                    .kitchenNote(d.kitchenNote)
+                    .recipeMultiplier(d.recipeMultiplier)
                     .unitPrice(d.unitPrice)
                     .unitCost(d.unitCost)
                     .quantity(d.quantity)
@@ -199,6 +268,12 @@ public class PricingServiceImpl implements PricingService {
     private record LineDraft(
             MenuItem menuItem,
             String itemName,
+            String portionName,
+            String modifiersSummary,
+            BigDecimal modifiersPrice,
+            BigDecimal modifiersCost,
+            String kitchenNote,
+            BigDecimal recipeMultiplier,
             BigDecimal unitPrice,
             BigDecimal unitCost,
             int quantity,

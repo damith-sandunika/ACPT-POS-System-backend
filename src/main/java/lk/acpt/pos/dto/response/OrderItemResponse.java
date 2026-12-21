@@ -16,6 +16,10 @@ public class OrderItemResponse {
     private Long id;
     private Long menuItemId;
     private String itemName;
+    private String portionName;
+    private String modifiersSummary;
+    private BigDecimal modifiersPrice;
+    private String kitchenNote;
     private BigDecimal unitPrice;
     private int quantity;
     private BigDecimal lineSubtotal;

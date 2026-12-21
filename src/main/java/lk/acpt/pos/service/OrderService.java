@@ -3,6 +3,7 @@ package lk.acpt.pos.service;
 import lk.acpt.pos.dto.request.CancelRefundRequest;
 import lk.acpt.pos.dto.request.OrderCreateRequest;
 import lk.acpt.pos.dto.request.PaymentRequest;
+import lk.acpt.pos.dto.response.KotResponse;
 import lk.acpt.pos.dto.response.OrderCalculationResponse;
 import lk.acpt.pos.dto.response.OrderResponse;
 import lk.acpt.pos.dto.response.OrderSummaryResponse;
@@ -43,4 +44,6 @@ public interface OrderService {
     OrderResponse refund(Long id, CancelRefundRequest request);
 
     ReceiptResponse getReceipt(Long id);
+
+    KotResponse getKot(Long id);
 }

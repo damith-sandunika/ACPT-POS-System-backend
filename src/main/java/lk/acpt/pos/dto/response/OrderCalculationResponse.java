@@ -31,6 +31,8 @@ public class OrderCalculationResponse {
     public static class CalculatedItem {
         private Long menuItemId;
         private String itemName;
+        private String portionName;
+        private String modifiersSummary;
         private BigDecimal unitPrice;
         private int quantity;
         private BigDecimal lineSubtotal;

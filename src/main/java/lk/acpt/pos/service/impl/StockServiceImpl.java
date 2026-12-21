@@ -163,7 +163,9 @@ public class StockServiceImpl implements StockService {
             if (orderItem.getMenuItem() == null || orderItem.getMenuItem().getRecipeItems() == null) {
                 continue;
             }
-            BigDecimal orderQty = BigDecimal.valueOf(orderItem.getQuantity());
+            BigDecimal multiplier = orderItem.getRecipeMultiplier() != null
+                    ? orderItem.getRecipeMultiplier() : BigDecimal.ONE;
+            BigDecimal orderQty = multiplier.multiply(BigDecimal.valueOf(orderItem.getQuantity()));
             for (RecipeItem recipeItem : orderItem.getMenuItem().getRecipeItems()) {
                 Ingredient ingredient = recipeItem.getIngredient();
                 BigDecimal needed = MoneyUtil.scaleStock(recipeItem.getQuantity().multiply(orderQty));

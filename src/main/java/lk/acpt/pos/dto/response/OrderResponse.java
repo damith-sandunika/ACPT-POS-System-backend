@@ -20,6 +20,7 @@ public class OrderResponse {
 
     private Long id;
     private String orderNo;
+    private String kotNumber;
     private OrderType orderType;
     private Long tableId;
     private String tableNo;
