@@ -1,5 +1,6 @@
 package lk.acpt.pos.service.impl;
 
+import lk.acpt.pos.dto.response.report.DashboardResponse;
 import lk.acpt.pos.dto.response.report.LowStockReportResponse;
 import lk.acpt.pos.dto.response.report.RevenueReportResponse;
 import lk.acpt.pos.entity.Category;
@@ -133,5 +134,65 @@ class ReportServiceImplTest {
                 .map(RevenueReportResponse.BreakdownRow::getNetSales)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         assertThat(breakdownNetSum).isEqualByComparingTo(report.getSummary().getNetSales());
+    }
+
+    @Test
+    void dashboard_includesYesterdayComparisonAndChangePercentages() {
+        LocalDateTime todayNoon = lk.acpt.pos.util.DateRangeUtil.today().atTime(12, 0);
+        LocalDateTime yesterdayNoon = lk.acpt.pos.util.DateRangeUtil.today().minusDays(1).atTime(12, 0);
+
+        Order todayOrder = Order.builder()
+                .orderType(OrderType.TAKEAWAY)
+                .status(OrderStatus.COMPLETED)
+                .grossTotal(new BigDecimal("1500.00"))
+                .itemDiscountTotal(BigDecimal.ZERO)
+                .subTotal(new BigDecimal("1500.00"))
+                .billDiscountAmount(BigDecimal.ZERO)
+                .serviceChargePercent(BigDecimal.ZERO)
+                .serviceChargeAmount(BigDecimal.ZERO)
+                .grandTotal(new BigDecimal("1500.00"))
+                .totalCost(new BigDecimal("900.00"))
+                .paidAt(todayNoon)
+                .payments(List.of(Payment.builder().method(PaymentMethod.CASH).amount(new BigDecimal("1500.00")).build()))
+                .items(List.of())
+                .build();
+
+        Order yesterdayOrder = Order.builder()
+                .orderType(OrderType.TAKEAWAY)
+                .status(OrderStatus.COMPLETED)
+                .grossTotal(new BigDecimal("1000.00"))
+                .itemDiscountTotal(BigDecimal.ZERO)
+                .subTotal(new BigDecimal("1000.00"))
+                .billDiscountAmount(BigDecimal.ZERO)
+                .serviceChargePercent(BigDecimal.ZERO)
+                .serviceChargeAmount(BigDecimal.ZERO)
+                .grandTotal(new BigDecimal("1000.00"))
+                .totalCost(new BigDecimal("600.00"))
+                .paidAt(yesterdayNoon)
+                .payments(List.of(Payment.builder().method(PaymentMethod.CASH).amount(new BigDecimal("1000.00")).build()))
+                .items(List.of())
+                .build();
+
+        // Call order in getDashboard(): today, yesterday, last7Days, itemSales(today)
+        when(orderRepository.findPaidOrdersInRange(any(), any(), any()))
+                .thenReturn(List.of(todayOrder))
+                .thenReturn(List.of(yesterdayOrder))
+                .thenReturn(List.of(yesterdayOrder, todayOrder))
+                .thenReturn(List.of(todayOrder));
+        when(orderRepository.findRefundedOrdersInRange(any(), any())).thenReturn(List.of());
+        when(ingredientRepository.countLowStockActiveIngredients()).thenReturn(2L);
+
+        DashboardResponse dashboard = reportService.getDashboard();
+
+        assertThat(dashboard.getTodayNetSales()).isEqualByComparingTo("1500.00");
+        assertThat(dashboard.getYesterdayNetSales()).isEqualByComparingTo("1000.00");
+        assertThat(dashboard.getNetSalesChangePercent()).isEqualByComparingTo("50.0");
+        assertThat(dashboard.getTodayOrders()).isEqualTo(1);
+        assertThat(dashboard.getYesterdayOrders()).isEqualTo(1);
+        assertThat(dashboard.getOrdersChangePercent()).isEqualByComparingTo("0.0");
+        assertThat(dashboard.getTodayGrossProfit()).isEqualByComparingTo("600.00");
+        assertThat(dashboard.getYesterdayGrossProfit()).isEqualByComparingTo("400.00");
+        assertThat(dashboard.getGrossProfitChangePercent()).isEqualByComparingTo("50.0");
+        assertThat(dashboard.getLowStockCount()).isEqualTo(2L);
     }
 }

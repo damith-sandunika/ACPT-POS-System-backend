@@ -19,6 +19,12 @@ public class DashboardResponse {
     private long todayOrders;
     private BigDecimal todayGrossProfit;
     private BigDecimal todayProfitMarginPercent;
+    private BigDecimal yesterdayNetSales;
+    private long yesterdayOrders;
+    private BigDecimal yesterdayGrossProfit;
+    private BigDecimal netSalesChangePercent;
+    private BigDecimal ordersChangePercent;
+    private BigDecimal grossProfitChangePercent;
     private long lowStockCount;
     private List<DailyMetric> last7Days;
     private List<TopItem> topItemsToday;

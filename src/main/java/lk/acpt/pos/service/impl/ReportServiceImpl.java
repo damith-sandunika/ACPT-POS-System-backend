@@ -23,6 +23,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -158,6 +159,19 @@ public class ReportServiceImpl implements ReportService {
         RevenueReportResponse.Summary s = todayReport.getSummary();
 
         BigDecimal todayNetSales = MoneyUtil.scale(s.getNetSales().subtract(s.getRefunds()));
+
+        RevenueReportResponse yesterdayReport = getDailyRevenue(today.minusDays(1));
+        RevenueReportResponse.Summary ys = yesterdayReport.getSummary();
+        BigDecimal yesterdayNetSales = MoneyUtil.scale(ys.getNetSales().subtract(ys.getRefunds()));
+        long yesterdayOrders = ys.getOrders();
+        BigDecimal yesterdayGrossProfit = ys.getGrossProfit();
+
+        BigDecimal netSalesChangePercent = computeChangePercent(todayNetSales, yesterdayNetSales);
+        BigDecimal ordersChangePercent = computeChangePercent(
+                BigDecimal.valueOf(s.getOrders()), BigDecimal.valueOf(yesterdayOrders)
+        );
+        BigDecimal grossProfitChangePercent = computeChangePercent(s.getGrossProfit(), yesterdayGrossProfit);
+
         long lowStockCount = ingredientRepository.countLowStockActiveIngredients();
 
         LocalDate sevenDaysAgo = today.minusDays(6);
@@ -184,10 +198,25 @@ public class ReportServiceImpl implements ReportService {
                 .todayOrders(s.getOrders())
                 .todayGrossProfit(s.getGrossProfit())
                 .todayProfitMarginPercent(s.getProfitMarginPercent())
+                .yesterdayNetSales(yesterdayNetSales)
+                .yesterdayOrders(yesterdayOrders)
+                .yesterdayGrossProfit(yesterdayGrossProfit)
+                .netSalesChangePercent(netSalesChangePercent)
+                .ordersChangePercent(ordersChangePercent)
+                .grossProfitChangePercent(grossProfitChangePercent)
                 .lowStockCount(lowStockCount)
                 .last7Days(last7Days)
                 .topItemsToday(topItemsToday)
                 .build();
+    }
+
+    private BigDecimal computeChangePercent(BigDecimal current, BigDecimal previous) {
+        if (previous == null || previous.compareTo(BigDecimal.ZERO) == 0) {
+            return null;
+        }
+        return current.subtract(previous)
+                .multiply(MoneyUtil.HUNDRED)
+                .divide(previous.abs(), 1, RoundingMode.HALF_UP);
     }
 
     private RevenueReportResponse buildRevenueReport(String periodType, LocalDate from, LocalDate to, boolean hourly) {
