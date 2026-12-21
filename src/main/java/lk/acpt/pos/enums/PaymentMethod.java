@@ -2,5 +2,7 @@ package lk.acpt.pos.enums;
 
 public enum PaymentMethod {
     CASH,
-    CARD
+    CARD,
+    LANKA_QR,
+    BANK_TRANSFER
 }
