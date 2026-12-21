@@ -17,6 +17,7 @@ import lk.acpt.pos.entity.MenuItem;
 import lk.acpt.pos.entity.Order;
 import lk.acpt.pos.entity.OrderItem;
 import lk.acpt.pos.entity.Payment;
+import lk.acpt.pos.entity.RestaurantTable;
 import lk.acpt.pos.entity.Settings;
 import lk.acpt.pos.entity.User;
 import lk.acpt.pos.enums.OrderStatus;
@@ -30,6 +31,7 @@ import lk.acpt.pos.mapper.OrderMapper;
 import lk.acpt.pos.repository.CustomerRepository;
 import lk.acpt.pos.repository.MenuItemRepository;
 import lk.acpt.pos.repository.OrderRepository;
+import lk.acpt.pos.repository.RestaurantTableRepository;
 import lk.acpt.pos.service.AuthService;
 import lk.acpt.pos.service.OrderService;
 import lk.acpt.pos.service.PricingService;
@@ -62,6 +64,7 @@ public class OrderServiceImpl implements OrderService {
     private final OrderRepository orderRepository;
     private final MenuItemRepository menuItemRepository;
     private final CustomerRepository customerRepository;
+    private final RestaurantTableRepository restaurantTableRepository;
     private final PricingService pricingService;
     private final StockService stockService;
     private final SettingsService settingsService;
@@ -117,11 +120,15 @@ public class OrderServiceImpl implements OrderService {
                 request, menuItems, settings, currentUser.getRole()
         );
 
+        RestaurantTable table = resolveTable(request.getOrderType(), request.getTableId());
+        String tableNo = resolveTableNo(request.getOrderType(), table, request.getTableNo());
+
         String orderNo = orderNumberGenerator.nextOrderNumber();
         Order order = Order.builder()
                 .orderNo(orderNo)
                 .orderType(request.getOrderType())
-                .tableNo(request.getOrderType() == OrderType.DINE_IN ? trimOrNull(request.getTableNo()) : null)
+                .restaurantTable(table)
+                .tableNo(tableNo)
                 .status(OrderStatus.PENDING)
                 .customer(customer)
                 .cashier(currentUser)
@@ -160,8 +167,12 @@ public class OrderServiceImpl implements OrderService {
 
         List<OrderItem> oldItems = new ArrayList<>(order.getItems());
 
+        RestaurantTable table = resolveTable(request.getOrderType(), request.getTableId());
+        String tableNo = resolveTableNo(request.getOrderType(), table, request.getTableNo());
+
         order.setOrderType(request.getOrderType());
-        order.setTableNo(request.getOrderType() == OrderType.DINE_IN ? trimOrNull(request.getTableNo()) : null);
+        order.setRestaurantTable(table);
+        order.setTableNo(tableNo);
         order.setCustomer(customer);
         order.setDiscountNote(trimOrNull(request.getDiscountNote()));
 
@@ -409,6 +420,28 @@ public class OrderServiceImpl implements OrderService {
         order.setPayment(payment);
         order.setStatus(OrderStatus.COMPLETED);
         order.setPaidAt(now);
+    }
+
+    private RestaurantTable resolveTable(OrderType orderType, Long tableId) {
+        if (orderType != OrderType.DINE_IN || tableId == null) {
+            return null;
+        }
+        RestaurantTable table = restaurantTableRepository.findById(tableId)
+                .orElseThrow(() -> new ResourceNotFoundException("Table not found with id: " + tableId));
+        if (!table.isActive()) {
+            throw new BusinessException("Table is inactive: " + table.getName());
+        }
+        return table;
+    }
+
+    private String resolveTableNo(OrderType orderType, RestaurantTable table, String requestedTableNo) {
+        if (orderType != OrderType.DINE_IN) {
+            return null;
+        }
+        if (table != null) {
+            return table.getName();
+        }
+        return trimOrNull(requestedTableNo);
     }
 
     private String trimOrNull(String value) {

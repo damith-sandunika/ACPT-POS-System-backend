@@ -15,6 +15,7 @@ import org.mapstruct.Mapping;
 @Mapper(componentModel = "spring")
 public interface OrderMapper {
 
+    @Mapping(target = "tableId", expression = "java(order.getRestaurantTable() != null ? order.getRestaurantTable().getId() : null)")
     OrderResponse toResponse(Order order);
 
     @Mapping(target = "menuItemId", source = "menuItem.id")

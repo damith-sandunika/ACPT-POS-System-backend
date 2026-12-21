@@ -4,6 +4,7 @@ import lk.acpt.pos.entity.Category;
 import lk.acpt.pos.entity.Ingredient;
 import lk.acpt.pos.entity.MenuItem;
 import lk.acpt.pos.entity.RecipeItem;
+import lk.acpt.pos.entity.RestaurantTable;
 import lk.acpt.pos.entity.Settings;
 import lk.acpt.pos.entity.StockMovement;
 import lk.acpt.pos.entity.User;
@@ -13,6 +14,7 @@ import lk.acpt.pos.enums.Unit;
 import lk.acpt.pos.repository.CategoryRepository;
 import lk.acpt.pos.repository.IngredientRepository;
 import lk.acpt.pos.repository.MenuItemRepository;
+import lk.acpt.pos.repository.RestaurantTableRepository;
 import lk.acpt.pos.repository.SettingsRepository;
 import lk.acpt.pos.repository.StockMovementRepository;
 import lk.acpt.pos.repository.UserRepository;
@@ -39,6 +41,7 @@ public class DataSeeder implements CommandLineRunner {
     private final IngredientRepository ingredientRepository;
     private final StockMovementRepository stockMovementRepository;
     private final MenuItemRepository menuItemRepository;
+    private final RestaurantTableRepository restaurantTableRepository;
     private final PasswordEncoder passwordEncoder;
     private final AdminProperties adminProperties;
     private final Environment environment;
@@ -52,6 +55,7 @@ public class DataSeeder implements CommandLineRunner {
         boolean isProd = Arrays.asList(environment.getActiveProfiles()).contains("prod");
         if (!isProd) {
             seedSampleMenuData(admin);
+            seedSampleTables();
         }
     }
 
@@ -218,5 +222,28 @@ public class DataSeeder implements CommandLineRunner {
                     .build());
         }
         menuItemRepository.save(item);
+    }
+
+    private void seedSampleTables() {
+        if (restaurantTableRepository.count() > 0) {
+            return;
+        }
+        saveTable("T1", 4, "Indoor", 1);
+        saveTable("T2", 4, "Indoor", 2);
+        saveTable("T3", 4, "Indoor", 3);
+        saveTable("T4", 6, "Indoor", 4);
+        saveTable("Garden 1", 6, "Garden", 5);
+        saveTable("VIP 1", 8, "VIP", 6);
+        log.info("Seeded sample dev restaurant tables");
+    }
+
+    private void saveTable(String name, int capacity, String area, int displayOrder) {
+        restaurantTableRepository.save(RestaurantTable.builder()
+                .name(name)
+                .capacity(capacity)
+                .area(area)
+                .displayOrder(displayOrder)
+                .active(true)
+                .build());
     }
 }
