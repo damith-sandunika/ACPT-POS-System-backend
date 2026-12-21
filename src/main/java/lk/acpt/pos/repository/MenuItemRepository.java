@@ -16,6 +16,8 @@ public interface MenuItemRepository extends JpaRepository<MenuItem, Long> {
 
     boolean existsByCodeIgnoreCaseAndIdNot(String code, Long id);
 
+    Optional<MenuItem> findByCodeIgnoreCase(String code);
+
     long countByCategoryId(Long categoryId);
 
     @EntityGraph(attributePaths = {"category", "recipeItems", "recipeItems.ingredient"})

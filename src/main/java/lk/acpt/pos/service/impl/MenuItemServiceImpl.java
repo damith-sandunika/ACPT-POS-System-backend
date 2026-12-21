@@ -1,5 +1,7 @@
 package lk.acpt.pos.service.impl;
 
+import lk.acpt.pos.dto.request.MenuItemModifierRequest;
+import lk.acpt.pos.dto.request.MenuItemPortionRequest;
 import lk.acpt.pos.dto.request.MenuItemRequest;
 import lk.acpt.pos.dto.request.RecipeItemRequest;
 import lk.acpt.pos.dto.request.StatusUpdateRequest;
@@ -7,6 +9,8 @@ import lk.acpt.pos.dto.response.MenuItemResponse;
 import lk.acpt.pos.entity.Category;
 import lk.acpt.pos.entity.Ingredient;
 import lk.acpt.pos.entity.MenuItem;
+import lk.acpt.pos.entity.MenuItemModifier;
+import lk.acpt.pos.entity.MenuItemPortion;
 import lk.acpt.pos.entity.RecipeItem;
 import lk.acpt.pos.exception.BusinessException;
 import lk.acpt.pos.exception.DuplicateResourceException;
@@ -23,8 +27,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @Slf4j
@@ -76,6 +82,8 @@ public class MenuItemServiceImpl implements MenuItemService {
                 .build();
 
         applyRecipe(item, request.getRecipe());
+        applyPortions(item, request.getPortions());
+        applyModifiers(item, request.getModifiers());
         MenuItem saved = menuItemRepository.save(item);
         log.info("Created menu item: {} ({})", saved.getName(), saved.getCode());
         return toEnrichedResponse(saved);
@@ -108,6 +116,12 @@ public class MenuItemServiceImpl implements MenuItemService {
         item.getRecipeItems().clear();
         menuItemRepository.flush();
         applyRecipe(item, request.getRecipe());
+        if (request.getPortions() != null) {
+            syncPortions(item, request.getPortions());
+        }
+        if (request.getModifiers() != null) {
+            syncModifiers(item, request.getModifiers());
+        }
 
         MenuItem saved = menuItemRepository.save(item);
         log.info("Updated menu item: {} ({})", saved.getName(), saved.getCode());
@@ -155,5 +169,111 @@ public class MenuItemServiceImpl implements MenuItemService {
         response.setAvailable(available);
         response.setSuggestedCost(MoneyUtil.scale(suggestedCost));
         return response;
+    }
+
+    private void applyPortions(MenuItem item, List<MenuItemPortionRequest> portionRequests) {
+        if (portionRequests == null || portionRequests.isEmpty()) {
+            return;
+        }
+        int order = 0;
+        for (MenuItemPortionRequest req : portionRequests) {
+            item.getPortions().add(MenuItemPortion.builder()
+                    .menuItem(item)
+                    .name(req.getName().trim())
+                    .sellingPrice(MoneyUtil.scale(req.getSellingPrice()))
+                    .costPrice(MoneyUtil.scale(req.getCostPrice()))
+                    .recipeMultiplier(req.getRecipeMultiplier() != null
+                            ? MoneyUtil.scaleStock(req.getRecipeMultiplier())
+                            : new BigDecimal("1.000"))
+                    .displayOrder(req.getDisplayOrder() != null ? req.getDisplayOrder() : order)
+                    .active(req.getActive() == null || req.getActive())
+                    .build());
+            order++;
+        }
+    }
+
+    private void syncPortions(MenuItem item, List<MenuItemPortionRequest> portionRequests) {
+        Map<Long, MenuItemPortion> existingById = new HashMap<>();
+        for (MenuItemPortion p : item.getPortions()) {
+            if (p.getId() != null) {
+                existingById.put(p.getId(), p);
+            }
+        }
+        Set<Long> retainedIds = new HashSet<>();
+        int order = 0;
+        for (MenuItemPortionRequest req : portionRequests) {
+            MenuItemPortion target = (req.getId() != null) ? existingById.get(req.getId()) : null;
+            BigDecimal multiplier = req.getRecipeMultiplier() != null
+                    ? MoneyUtil.scaleStock(req.getRecipeMultiplier())
+                    : new BigDecimal("1.000");
+            int displayOrder = req.getDisplayOrder() != null ? req.getDisplayOrder() : order;
+            boolean active = req.getActive() == null || req.getActive();
+            if (target != null) {
+                target.setName(req.getName().trim());
+                target.setSellingPrice(MoneyUtil.scale(req.getSellingPrice()));
+                target.setCostPrice(MoneyUtil.scale(req.getCostPrice()));
+                target.setRecipeMultiplier(multiplier);
+                target.setDisplayOrder(displayOrder);
+                target.setActive(active);
+                retainedIds.add(target.getId());
+            } else {
+                item.getPortions().add(MenuItemPortion.builder()
+                        .menuItem(item)
+                        .name(req.getName().trim())
+                        .sellingPrice(MoneyUtil.scale(req.getSellingPrice()))
+                        .costPrice(MoneyUtil.scale(req.getCostPrice()))
+                        .recipeMultiplier(multiplier)
+                        .displayOrder(displayOrder)
+                        .active(active)
+                        .build());
+            }
+            order++;
+        }
+        item.getPortions().removeIf(p -> p.getId() != null && !retainedIds.contains(p.getId()));
+    }
+
+    private void applyModifiers(MenuItem item, List<MenuItemModifierRequest> modifierRequests) {
+        if (modifierRequests == null || modifierRequests.isEmpty()) {
+            return;
+        }
+        for (MenuItemModifierRequest req : modifierRequests) {
+            item.getModifiers().add(MenuItemModifier.builder()
+                    .menuItem(item)
+                    .name(req.getName().trim())
+                    .price(MoneyUtil.scale(req.getPrice()))
+                    .cost(MoneyUtil.scale(req.getCost()))
+                    .active(req.getActive() == null || req.getActive())
+                    .build());
+        }
+    }
+
+    private void syncModifiers(MenuItem item, List<MenuItemModifierRequest> modifierRequests) {
+        Map<Long, MenuItemModifier> existingById = new HashMap<>();
+        for (MenuItemModifier m : item.getModifiers()) {
+            if (m.getId() != null) {
+                existingById.put(m.getId(), m);
+            }
+        }
+        Set<Long> retainedIds = new HashSet<>();
+        for (MenuItemModifierRequest req : modifierRequests) {
+            MenuItemModifier target = (req.getId() != null) ? existingById.get(req.getId()) : null;
+            boolean active = req.getActive() == null || req.getActive();
+            if (target != null) {
+                target.setName(req.getName().trim());
+                target.setPrice(MoneyUtil.scale(req.getPrice()));
+                target.setCost(MoneyUtil.scale(req.getCost()));
+                target.setActive(active);
+                retainedIds.add(target.getId());
+            } else {
+                item.getModifiers().add(MenuItemModifier.builder()
+                        .menuItem(item)
+                        .name(req.getName().trim())
+                        .price(MoneyUtil.scale(req.getPrice()))
+                        .cost(MoneyUtil.scale(req.getCost()))
+                        .active(active)
+                        .build());
+            }
+        }
+        item.getModifiers().removeIf(m -> m.getId() != null && !retainedIds.contains(m.getId()));
     }
 }

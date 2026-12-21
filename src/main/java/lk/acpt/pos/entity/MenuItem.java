@@ -7,12 +7,14 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.BatchSize;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -53,4 +55,16 @@ public class MenuItem extends BaseEntity {
     @Builder.Default
     @OneToMany(mappedBy = "menuItem", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<RecipeItem> recipeItems = new ArrayList<>();
+
+    @Builder.Default
+    @BatchSize(size = 50)
+    @OrderBy("displayOrder ASC, id ASC")
+    @OneToMany(mappedBy = "menuItem", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<MenuItemPortion> portions = new ArrayList<>();
+
+    @Builder.Default
+    @BatchSize(size = 50)
+    @OrderBy("id ASC")
+    @OneToMany(mappedBy = "menuItem", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<MenuItemModifier> modifiers = new ArrayList<>();
 }
