@@ -71,4 +71,29 @@ public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecific
             @Param("from") LocalDateTime from,
             @Param("to") LocalDateTime to
     );
+
+    @Query("""
+            SELECT DISTINCT o FROM Order o
+            WHERE o.cashier.id = :cashierId
+              AND o.status IN :statuses
+              AND o.paidAt >= :from AND o.paidAt <= :to
+            """)
+    List<Order> findPaidOrdersByCashierInRange(
+            @Param("cashierId") Long cashierId,
+            @Param("statuses") Collection<OrderStatus> statuses,
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to
+    );
+
+    @Query("""
+            SELECT DISTINCT o FROM Order o
+            WHERE o.cashier.id = :cashierId
+              AND o.status = lk.acpt.pos.enums.OrderStatus.REFUNDED
+              AND o.refundedAt >= :from AND o.refundedAt <= :to
+            """)
+    List<Order> findRefundedOrdersByCashierInRange(
+            @Param("cashierId") Long cashierId,
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to
+    );
 }
