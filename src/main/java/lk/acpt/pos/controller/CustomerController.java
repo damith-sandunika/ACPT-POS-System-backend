@@ -3,6 +3,7 @@ package lk.acpt.pos.controller;
 import jakarta.validation.Valid;
 import lk.acpt.pos.dto.request.CustomerRequest;
 import lk.acpt.pos.dto.response.CustomerResponse;
+import lk.acpt.pos.dto.response.OrderSummaryResponse;
 import lk.acpt.pos.dto.response.PageResponse;
 import lk.acpt.pos.service.CustomerService;
 import lombok.RequiredArgsConstructor;
@@ -51,5 +52,13 @@ public class CustomerController {
             @Valid @RequestBody CustomerRequest request
     ) {
         return ResponseEntity.ok(customerService.update(id, request));
+    }
+
+    @GetMapping("/{id}/orders")
+    public ResponseEntity<PageResponse<OrderSummaryResponse>> getCustomerOrders(
+            @PathVariable Long id,
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable
+    ) {
+        return ResponseEntity.ok(customerService.getCustomerOrders(id, pageable));
     }
 }

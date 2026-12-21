@@ -2,12 +2,16 @@ package lk.acpt.pos.service.impl;
 
 import lk.acpt.pos.dto.request.CustomerRequest;
 import lk.acpt.pos.dto.response.CustomerResponse;
+import lk.acpt.pos.dto.response.OrderSummaryResponse;
 import lk.acpt.pos.dto.response.PageResponse;
 import lk.acpt.pos.entity.Customer;
+import lk.acpt.pos.enums.OrderStatus;
 import lk.acpt.pos.exception.DuplicateResourceException;
 import lk.acpt.pos.exception.ResourceNotFoundException;
 import lk.acpt.pos.mapper.CustomerMapper;
+import lk.acpt.pos.mapper.OrderMapper;
 import lk.acpt.pos.repository.CustomerRepository;
+import lk.acpt.pos.repository.OrderRepository;
 import lk.acpt.pos.service.CustomerService;
 import lk.acpt.pos.util.MoneyUtil;
 import lombok.RequiredArgsConstructor;
@@ -17,28 +21,31 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class CustomerServiceImpl implements CustomerService {
 
     private final CustomerRepository customerRepository;
+    private final OrderRepository orderRepository;
     private final CustomerMapper customerMapper;
+    private final OrderMapper orderMapper;
 
     @Override
     @Transactional(readOnly = true)
     public PageResponse<CustomerResponse> findAll(String search, Pageable pageable) {
         String normalizedSearch = (search != null && !search.isBlank()) ? search.trim() : null;
         Page<CustomerResponse> page = customerRepository.search(normalizedSearch, pageable)
-                .map(c -> customerMapper.toResponse(c, 0L, MoneyUtil.ZERO));
+                .map(this::toEnrichedResponse);
         return PageResponse.from(page);
     }
 
     @Override
     @Transactional(readOnly = true)
     public CustomerResponse findById(Long id) {
-        Customer customer = getCustomerOrThrow(id);
-        return customerMapper.toResponse(customer, 0L, MoneyUtil.ZERO);
+        return toEnrichedResponse(getCustomerOrThrow(id));
     }
 
     @Override
@@ -69,7 +76,24 @@ public class CustomerServiceImpl implements CustomerService {
         normalize(customer);
         Customer saved = customerRepository.save(customer);
         log.info("Updated customer: {} ({})", saved.getName(), saved.getPhone());
-        return customerMapper.toResponse(saved, 0L, MoneyUtil.ZERO);
+        return toEnrichedResponse(saved);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<OrderSummaryResponse> getCustomerOrders(Long id, Pageable pageable) {
+        getCustomerOrThrow(id);
+        Page<OrderSummaryResponse> page = orderRepository.findByCustomerId(id, pageable)
+                .map(orderMapper::toSummaryResponse);
+        return PageResponse.from(page);
+    }
+
+    private CustomerResponse toEnrichedResponse(Customer customer) {
+        long orderCount = orderRepository.countByCustomerIdAndStatus(customer.getId(), OrderStatus.COMPLETED);
+        BigDecimal totalSpent = MoneyUtil.scale(
+                orderRepository.sumGrandTotalByCustomerIdAndStatus(customer.getId(), OrderStatus.COMPLETED)
+        );
+        return customerMapper.toResponse(customer, orderCount, totalSpent);
     }
 
     private void normalize(Customer customer) {
