@@ -1,6 +1,7 @@
 package lk.acpt.pos.config;
 
 import lk.acpt.pos.entity.Category;
+import lk.acpt.pos.entity.Customer;
 import lk.acpt.pos.entity.Ingredient;
 import lk.acpt.pos.entity.MenuItem;
 import lk.acpt.pos.entity.MenuItemModifier;
@@ -9,27 +10,29 @@ import lk.acpt.pos.entity.RecipeItem;
 import lk.acpt.pos.entity.RestaurantTable;
 import lk.acpt.pos.entity.Settings;
 import lk.acpt.pos.entity.StockMovement;
+import lk.acpt.pos.entity.Supplier;
 import lk.acpt.pos.entity.User;
 import lk.acpt.pos.enums.Role;
 import lk.acpt.pos.enums.StockMovementType;
 import lk.acpt.pos.enums.Unit;
 import lk.acpt.pos.repository.CategoryRepository;
+import lk.acpt.pos.repository.CustomerRepository;
 import lk.acpt.pos.repository.IngredientRepository;
 import lk.acpt.pos.repository.MenuItemRepository;
 import lk.acpt.pos.repository.RestaurantTableRepository;
 import lk.acpt.pos.repository.SettingsRepository;
 import lk.acpt.pos.repository.StockMovementRepository;
+import lk.acpt.pos.repository.SupplierRepository;
 import lk.acpt.pos.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
-import org.springframework.core.env.Environment;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.util.Arrays;
 import java.util.Map;
 
 @Slf4j
@@ -44,9 +47,13 @@ public class DataSeeder implements CommandLineRunner {
     private final StockMovementRepository stockMovementRepository;
     private final MenuItemRepository menuItemRepository;
     private final RestaurantTableRepository restaurantTableRepository;
+    private final CustomerRepository customerRepository;
+    private final SupplierRepository supplierRepository;
     private final PasswordEncoder passwordEncoder;
     private final AdminProperties adminProperties;
-    private final Environment environment;
+
+    @Value("${app.seed.demo-data:true}")
+    private boolean seedDemoData;
 
     @Override
     @Transactional
@@ -54,11 +61,12 @@ public class DataSeeder implements CommandLineRunner {
         User admin = seedUsers();
         seedSettings();
 
-        boolean isProd = Arrays.asList(environment.getActiveProfiles()).contains("prod");
-        if (!isProd) {
+        if (seedDemoData) {
             seedSampleMenuData(admin);
             seedSamplePortionsAndModifiers();
             seedSampleTables();
+            seedSampleCustomers();
+            seedSampleSuppliers();
         }
     }
 
@@ -75,8 +83,19 @@ public class DataSeeder implements CommandLineRunner {
             return userRepository.save(created);
         });
 
-        boolean isProd = Arrays.asList(environment.getActiveProfiles()).contains("prod");
-        if (!isProd && !userRepository.existsByUsername("cashier")) {
+        if (seedDemoData && !userRepository.existsByUsername("demo_admin")) {
+            User demoAdmin = User.builder()
+                    .fullName("Demo Admin")
+                    .username("demo_admin")
+                    .passwordHash(passwordEncoder.encode("admin123"))
+                    .role(Role.ADMIN)
+                    .active(true)
+                    .build();
+            userRepository.save(demoAdmin);
+            log.info("Seeded demo admin user (demo_admin)");
+        }
+
+        if (seedDemoData && !userRepository.existsByUsername("cashier")) {
             User cashier = User.builder()
                     .fullName("Nimal Perera")
                     .username("cashier")
@@ -85,7 +104,7 @@ public class DataSeeder implements CommandLineRunner {
                     .active(true)
                     .build();
             userRepository.save(cashier);
-            log.info("Seeded default dev cashier user");
+            log.info("Seeded default cashier user");
         }
 
         return admin;
@@ -304,5 +323,47 @@ public class DataSeeder implements CommandLineRunner {
                 .displayOrder(displayOrder)
                 .active(true)
                 .build());
+    }
+
+    private void seedSampleCustomers() {
+        if (customerRepository.count() > 0) {
+            return;
+        }
+        customerRepository.save(Customer.builder()
+                .name("Kamal Silva")
+                .phone("0771234567")
+                .email("kamal@example.com")
+                .address("45 Havelock Road, Colombo 05")
+                .notes("Regular takeaway customer")
+                .build());
+        customerRepository.save(Customer.builder()
+                .name("Nadeesha Fernando")
+                .phone("0719876543")
+                .address("12 Station Road, Dehiwala")
+                .notes("Prefers less spicy")
+                .build());
+        log.info("Seeded sample customers");
+    }
+
+    private void seedSampleSuppliers() {
+        if (supplierRepository.count() > 0) {
+            return;
+        }
+        supplierRepository.save(Supplier.builder()
+                .name("Lanka Fresh Meats")
+                .phone("0112456789")
+                .email("orders@lankafresh.lk")
+                .address("88 Pettah Market, Colombo 11")
+                .notes("Daily chicken and egg supply")
+                .active(true)
+                .build());
+        supplierRepository.save(Supplier.builder()
+                .name("Colombo Spice & Rice Traders")
+                .phone("0112987654")
+                .address("210 Main Street, Colombo 11")
+                .notes("Basmati rice, oil, and spices")
+                .active(true)
+                .build());
+        log.info("Seeded sample suppliers");
     }
 }
